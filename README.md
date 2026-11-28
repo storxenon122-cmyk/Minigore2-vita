@@ -89,3 +89,26 @@ The default built package is `build/minigore2.vpk`.
 - FTP connection fails: confirm VitaShell FTP is started, both devices share the same network, and the IP/port are correct.
 - Game cannot find assets: keep `data/` at the repository root and upload the complete folder without deleting it.
 - Log file: `ux0:data/minigore2/log.txt`
+
+## Download a ready-to-install release
+
+For the easiest installation, open the **Releases** page on GitHub and download:
+
+- `minigore2.vpk` — the Vita installer package
+- `minigore2-data.zip` — the game assets and engine data
+
+Do not need Git, GitHub CLI, VitaSDK, or source-code tools unless you want to build the project yourself.
+
+## Create a GitHub release
+
+You can upload a release manually from the GitHub website:
+
+1. Open the repository on GitHub.
+2. Select **Releases** on the right side.
+3. Select **Create a new release** or **Draft a new release**.
+4. Choose a tag such as `v1.0.0`.
+5. Enter a title and short description.
+6. Drag `build/minigore2.vpk` and `releases/minigore2-data.zip` into the file upload area.
+7. Select **Publish release**.
+
+A GitHub Release is separate from the normal source ZIP. It provides direct links for people who do not need the source code.
