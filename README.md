@@ -1,0 +1,1 @@
+# Minigore2-vita
