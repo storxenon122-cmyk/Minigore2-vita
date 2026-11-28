@@ -1,2 +1,0 @@
-from pathlib import Path
-p=Path('ndk_shim.c');s=p.read_text().replace('n>SSIZE_MAX','n>INT32_MAX');s=s.replace('    static char zone[32];\n    char offset', '    char offset').replace('    if(!strftime(zone,sizeof(zone),"%Z",t))zone[0]=0;\n    a->tm_zone=zone;', '    a->tm_zone=tzname[t->tm_isdst>0];');s=s.replace('    }\n    sync_init_unlock(); return r;\n}', '    } else if(value<0x10000) r=ENOTSUP;\n    sync_init_unlock(); return r;\n}',1);p.write_text(s)
