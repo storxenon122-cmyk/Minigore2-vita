@@ -98,13 +98,28 @@ The default built package is `build/minigore2.vpk`.
 - `bash missing or deploy script not running`: use Git Bash or WSL on Windows.
 - FTP connection fails: confirm VitaShell FTP is started, both devices share the same network, and the IP/port are correct.
 - Game cannot find assets: keep `data/` at the repository root and upload the complete folder without deleting it.
+- **Black screen / nothing happens**: the game data is not at `ux0:data/minigore2/`. Re-extract the
+  release data zip into `ux0:data/` (see "Download a ready-to-install release" above) and make sure the
+  folder is named `minigore2`, not `data` and not `minigore2-data-v1.x`.
 - Log file: `ux0:data/minigore2/log.txt`
 
 ## Download a ready-to-install release
 
-For the easiest installation, open the **Releases** page on GitHub and download:
+For the easiest installation, open the **Releases** page on GitHub and download the two files of the
+newest release (currently v1.4):
 
-- `minigore2.vpk` — the Vita installer package
-- `minigore2-data.zip` — the game assets and engine data
+- `minigore2-v1.4.vpk` — the Vita installer package
+- `minigore2-data-v1.4.zip` — the game assets and engine data
 
-Do not need Git, GitHub CLI, VitaSDK, or source-code tools unless you want to build the project yourself.
+No Git, GitHub CLI, VitaSDK, or source-code tools are needed.
+
+1. Copy `minigore2-v1.4.vpk` to your Vita (USB or FTP) and install it with VitaShell
+   (it appears as `MINIGORE2`). If you installed an older build of this port before, delete the old
+   `MINZ00001` bubble first so the new one is not shadowed.
+2. Extract `minigore2-data-v1.4.zip` **into `ux0:data/`**. The zip contains a single folder named
+   `minigore2`, so afterwards you must see:
+   - `ux0:data/minigore2/assets/…`
+   - `ux0:data/minigore2/libminigore2.so`
+3. Launch `MINIGORE2`. First boot takes about two minutes while texture atlases are decoded.
+
+The game reads its data from `ux0:data/minigore2/` and nothing else.
