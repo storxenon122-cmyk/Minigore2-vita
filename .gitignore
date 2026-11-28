@@ -62,3 +62,4 @@ verify_memset.py
 releases/
 
 fetch_debug.py
+_tmp_boot_timeline.py
