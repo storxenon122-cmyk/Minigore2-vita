@@ -56,3 +56,6 @@ sync_build_sources.py
 test_*.py
 verify2.py
 verify_memset.py
+
+# Release staging
+releases/

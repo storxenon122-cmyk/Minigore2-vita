@@ -1,0 +1,22 @@
+name: Security issue
+description: Privately report a leaked API key, password, token, or private key.
+title: "Security: "
+labels:
+  - security
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste a live secret or private key into a public issue. Remove or rotate it first if possible.
+  - type: textarea
+    id: details
+    attributes:
+      label: What was exposed?
+      description: Describe the file or location without including the secret itself.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Include steps to reproduce or relevant file names.
