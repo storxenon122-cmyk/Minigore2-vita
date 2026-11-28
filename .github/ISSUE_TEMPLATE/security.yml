@@ -1,18 +1,25 @@
-name: Security issue
-description: Privately report a leaked API key, password, token, or private key.
-title: "Security: "
+name: Code flaw or security issue
+description: Report a bug, vulnerability, exposed secret, or flaw that should be removed.
+title: "Flaw: "
 labels:
   - security
 body:
   - type: markdown
     attributes:
       value: |
-        Do not paste a live secret or private key into a public issue. Remove or rotate it first if possible.
+        Describe the flaw or removed code problem clearly. Do not paste live passwords, private keys, or API keys into a public issue.
   - type: textarea
-    id: details
+    id: flaw
     attributes:
-      label: What was exposed?
-      description: Describe the file or location without including the secret itself.
+      label: What was the flaw?
+      description: Explain the bug or security problem and where it appears, without publishing active credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: What is the current status?
+      description: Say whether it is still present, already fixed, or needs verification.
     validations:
       required: true
   - type: textarea
