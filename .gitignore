@@ -59,3 +59,5 @@ verify_memset.py
 
 # Release staging
 releases/
+
+fetch_debug.py
