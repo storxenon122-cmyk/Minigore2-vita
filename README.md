@@ -116,8 +116,8 @@ No Git, GitHub CLI, VitaSDK, or source-code tools are needed.
 1. Copy `minigore2-v1.4.vpk` to your Vita (USB or FTP) and install it with VitaShell
    (it appears as `MINIGORE2`). If you installed an older build of this port before, delete the old
    `MINZ00001` bubble first so the new one is not shadowed.
-2. Extract `minigore2-data-v1.4.zip` **into `ux0:data/`**. The zip contains a single folder named
-   `minigore2`, so afterwards you must see:
+2. **Add the game data:** open `minigore2-data-v1.4.zip` and **drag and drop the `minigore2` folder
+   inside it into `ux0:data/`** (VitaShell USB mode, or copy it over FTP). Afterwards you must see:
    - `ux0:data/minigore2/assets/…`
    - `ux0:data/minigore2/libminigore2.so`
 3. Launch `MINIGORE2`. First boot takes about two minutes while texture atlases are decoded.
