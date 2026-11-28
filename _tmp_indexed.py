@@ -149,8 +149,8 @@ def convert(src, dst):
     print("  wrote %s (%d bytes, colortype 3)" % (dst, os.path.getsize(dst)))
 
 targets = [
-    ("sce_sys/icon0.png", "sce_sys/icon0.png"),
     ("sce_sys/livearea/contents/bg0.png", "sce_sys/livearea/contents/bg0.png"),
+    ("sce_sys/livearea/contents/bg1.png", "sce_sys/livearea/contents/bg1.png"),
     ("sce_sys/livearea/contents/startup.png", "sce_sys/livearea/contents/startup.png"),
 ]
 for src, dst in targets:

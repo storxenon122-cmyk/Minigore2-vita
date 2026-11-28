@@ -6,4 +6,9 @@
   <gate>
     <startup-image>startup.png</startup-image>
   </gate>
+  <livearea-page>
+    <livearea-background>
+      <image>bg1.png</image>
+    </livearea-background>
+  </livearea-page>
 </livearea>
