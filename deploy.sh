@@ -9,7 +9,8 @@ VITA_IP="${VITA_IP:-192.168.1.189}"
 VITA_PORT="${VITA_PORT:-1337}"
 VITA_VPK="${VITA_VPK:-$HERE/build/minigore2.vpk}"
 REMOTE_DATA="${REMOTE_DATA:-ux0:data/minigore2/}"
-REMOTE_VPK="${REMOTE_VPK:-ux0:data/}"
+VITA_VPK_FOLDER="${VITA_VPK_FOLDER:-${REMOTE_VPK:-ux0:data/}}"
+REMOTE_VPK="$VITA_VPK_FOLDER"
 LOCAL_DATA="$HERE/data"
 UPLOADER="$HERE/ftp_upload.py"
 
@@ -18,17 +19,19 @@ usage() {
 Usage: bash deploy.sh [options]
 
 Options:
-  --host IP       Vita IP address shown by VitaShell (default: VITA_IP or 192.168.1.189)
-  --port PORT     Vita FTP port (default: VITA_PORT or 1337)
-  --vpk FILE      VPK to upload (default: VITA_VPK or ./build/minigore2.vpk)
-  --remote-data D Upload game data to this Vita path
-  --remote-vpk D  Upload the VPK to this Vita path
-  -h, --help      Show this help
+  --host IP        Vita IP address shown by VitaShell (default: VITA_IP or 192.168.1.189)
+  --port PORT      Vita FTP port (default: VITA_PORT or 1337)
+  --vpk FILE       VPK to upload (default: VITA_VPK or ./build/minigore2.vpk)
+  --vpk-folder D   Vita folder for the VPK (default: VITA_VPK_FOLDER or ux0:data/)
+  --remote-data D  Upload game data to this Vita path
+  --remote-vpk D   Compatibility alias for --vpk-folder
+  -h, --help       Show this help
 
 Examples:
   bash deploy.sh --host 192.168.1.100 --port 1337
   bash deploy.sh --host 192.168.1.100 --vpk /path/to/game.vpk
-  VITA_IP=192.168.1.100 VITA_VPK=./my-game.vpk bash deploy.sh
+  bash deploy.sh --host 192.168.1.100 --vpk-folder ux0:ajans/
+  VITA_IP=192.168.1.100 VITA_VPK_FOLDER=ux0:ajans/ bash deploy.sh
 USAGE
 }
 
@@ -37,8 +40,9 @@ while [ "$#" -gt 0 ]; do
         --host) [ "$#" -ge 2 ] || { echo "--host requires a value" >&2; exit 2; }; VITA_IP="$2"; shift 2 ;;
         --port) [ "$#" -ge 2 ] || { echo "--port requires a value" >&2; exit 2; }; VITA_PORT="$2"; shift 2 ;;
         --vpk) [ "$#" -ge 2 ] || { echo "--vpk requires a file" >&2; exit 2; }; VITA_VPK="$2"; shift 2 ;;
+        --vpk-folder) [ "$#" -ge 2 ] || { echo "--vpk-folder requires a path" >&2; exit 2; }; VITA_VPK_FOLDER="$2"; shift 2 ;;
         --remote-data) [ "$#" -ge 2 ] || { echo "--remote-data requires a path" >&2; exit 2; }; REMOTE_DATA="$2"; shift 2 ;;
-        --remote-vpk) [ "$#" -ge 2 ] || { echo "--remote-vpk requires a path" >&2; exit 2; }; REMOTE_VPK="$2"; shift 2 ;;
+        --remote-vpk) [ "$#" -ge 2 ] || { echo "--remote-vpk requires a path" >&2; exit 2; }; VITA_VPK_FOLDER="$2"; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -47,6 +51,9 @@ done
 case "$VITA_PORT" in
     ''|*[!0-9]*) echo "Invalid Vita FTP port: $VITA_PORT" >&2; exit 2 ;;
 esac
+
+VITA_VPK_FOLDER="${VITA_VPK_FOLDER%/}/"
+REMOTE_VPK="$VITA_VPK_FOLDER"
 
 if [[ "$VITA_VPK" != /* ]]; then
     VITA_VPK="$HERE/$VITA_VPK"

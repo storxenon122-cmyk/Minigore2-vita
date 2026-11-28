@@ -23,7 +23,7 @@ Replace `192.168.1.100` with the IP shown by VitaShell. The FTP port is usually 
 The script uploads:
 
 - `data/` -> `ux0:data/minigore2/`
-- the selected VPK -> `ux0:data/` by default, or `ux0:app/` for the default remote package folder
+- the selected VPK -> `ux0:data/` by default, or a custom folder such as `ux0:ajans/`
 
 Install the uploaded VPK in VitaShell, then launch `MINIGORE2`.
 
@@ -35,6 +35,7 @@ You can also configure deployment without editing the script:
 export VITA_IP="192.168.1.100"
 export VITA_PORT="1337"
 export VITA_VPK="./build/minigore2.vpk"
+export VITA_VPK_FOLDER="ux0:ajans/"
 bash deploy.sh
 ```
 
@@ -44,6 +45,7 @@ PowerShell equivalents:
 $env:VITA_IP="192.168.1.100"
 $env:VITA_PORT="1337"
 $env:VITA_VPK="C:\path\to\your-minigore2.vpk"
+$env:VITA_VPK_FOLDER="ux0:ajans/"
 bash deploy.sh
 ```
 
@@ -55,7 +57,7 @@ Pass any VPK on your computer with `--vpk`:
 bash deploy.sh --host 192.168.1.100 --port 1337 --vpk /path/to/custom.vpk
 ```
 
-The deployment script always uses the repository's same `data/` folder. It only changes the Vita IP, FTP port, and selected VPK file.
+The deployment script always uses the repository's same `data/` folder. Use `--vpk-folder ux0:ajans/` to choose the Vita destination for the VPK; the default is `ux0:data/`.
 
 ## Build from source
 
