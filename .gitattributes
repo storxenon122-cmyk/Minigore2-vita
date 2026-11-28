@@ -1,0 +1,11 @@
+Minigore2.apk filter=lfs diff=lfs merge=lfs -text
+oracleJdk-27/lib/modules filter=lfs diff=lfs merge=lfs -text
+*.apk filter=lfs diff=lfs merge=lfs -text
+*.jar filter=lfs diff=lfs merge=lfs -text
+*.dll filter=lfs diff=lfs merge=lfs -text
+*.exe filter=lfs diff=lfs merge=lfs -text
+*.so filter=lfs diff=lfs merge=lfs -text
+*.psp2dmp filter=lfs diff=lfs merge=lfs -text
+*.vpk filter=lfs diff=lfs merge=lfs -text
+*.velf filter=lfs diff=lfs merge=lfs -text
+*.self filter=lfs diff=lfs merge=lfs -text

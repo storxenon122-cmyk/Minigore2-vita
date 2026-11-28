@@ -1,0 +1,55 @@
+package com.google.android.gms.analytics;
+
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.os.IBinder;
+import android.support.annotation.RequiresPermission;
+import com.google.android.gms.internal.zzti;
+
+public final class AnalyticsService extends Service implements zzti.zza {
+    private zzti zzabq;
+
+    private zzti zzmq() {
+        if (this.zzabq == null) {
+            this.zzabq = new zzti(this);
+        }
+        return this.zzabq;
+    }
+
+    @Override
+    public boolean callServiceStopSelfResult(int i) {
+        return stopSelfResult(i);
+    }
+
+    @Override
+    public Context getContext() {
+        return this;
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        zzmq();
+        return null;
+    }
+
+    @Override
+    @RequiresPermission(allOf = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"})
+    public void onCreate() {
+        super.onCreate();
+        zzmq().onCreate();
+    }
+
+    @Override
+    @RequiresPermission(allOf = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"})
+    public void onDestroy() {
+        zzmq().onDestroy();
+        super.onDestroy();
+    }
+
+    @Override
+    @RequiresPermission(allOf = {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"})
+    public int onStartCommand(Intent intent, int i, int i2) {
+        return zzmq().onStartCommand(intent, i, i2);
+    }
+}

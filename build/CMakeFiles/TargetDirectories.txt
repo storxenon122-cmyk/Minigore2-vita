@@ -1,0 +1,6 @@
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/minigore2.dir
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/minigore2-velf.dir
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/minigore2.self-self.dir
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/minigore2.vpk-vpk.dir
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/edit_cache.dir
+/mnt/c/Users/fjisjigi/Downloads/minigore2zombi/build/CMakeFiles/rebuild_cache.dir

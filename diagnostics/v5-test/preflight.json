@@ -1,0 +1,19 @@
+{
+  "CMakeLists.txt": "f48cd3ce3325356c65368d09e698aad1ec9f1ad37187e0a72f4cd2452a3c196d",
+  "main.c": "bf22d62309951004d3ba33533c90b9101472896952697dbbaaa74b28724ddbee",
+  "ndk_shim.c": "f6a04feffa6c2b4de725ae9974e0c575d84d8d724717a27613928aea41419677",
+  "bridge.c": "1ba1a6de56430c15b428610a59ebea1a9807907b8497ebcda8ebcfae3cda810d",
+  "opensl_audio.c": "1e3d53cd5f550c737fc9db061e5acab07be2e10d89528dbf919f9f544e14bb61",
+  "ftp_upload.py": "f4bfe50e0891689e0aaf48a7476b0168a0fb11fb7d09a369e7fbe9a03e9eaf9c",
+  "deploy.sh": "9cffcf737adbb11ce178f3316ff64f7b973605095503c4967c1d77e2b8ddab0c",
+  "build_all.sh": "c8b9c2ccc8fb28a21372a8bed05f607f58efcb5a9b0240cf0a2d8a83173b66e1",
+  "preflight.py": "86144ce33fde22ea22330b4b7e9371605b182e5174746c1ba6ab39c8d249989d",
+  "data/libminigore2.so": "925ae1351a5b4da4fcf0271323a864b100f23c1542460f5c8ff37b073248bf91",
+  "libshacccg.suprx": "188adb8c34c3983d63244c32d981fd7b518a8dcfd200f5886233fface6b5fa40",
+  "third_party/SLES/OpenSLES.h": "0266741701365480730653fe20fb995cce9a3e0884a3205625c9139f29504902",
+  "third_party/SLES/OpenSLES_Platform.h": "4ca19faeae5689689b64593de06e3ed158e3bbb8402ebb90995a358e90013adb",
+  "build/minigore2": "196f115a6525f9bd05e855f7ae0a32e9e3f4beefa932dfb71009760a4af77d4b",
+  "build/minigore2.velf": "4756607b1bf7d712b694763a6c8f8bdf90a7c58d6b5ac75791afd20023d44ddb",
+  "build/minigore2.self": "f68c67e38f08d6f0993660c62bcdfc6f4d6599f1053fc780f03a66f92af8b109",
+  "build/minigore2.vpk": "7b629b599988806596354bcb8733cd74388945dff6724bbccfc8c3cc6819e617"
+}

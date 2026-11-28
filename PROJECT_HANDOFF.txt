@@ -1,0 +1,83 @@
+MINIGORE 2: ZOMBIES — PS VITA PROJECT SUMMARY
+Updated: November 27, 2026
+
+PROJECT
+Game: Minigore 2: Zombies v1.28
+Package: net.mountainsheep.minigore2zombies
+Target: PS Vita, 960x544, VitaSDK, vitaGL, so_util and vitaShaRK
+Workspace: C:\Users\fjisjigi\Downloads\minigore2zombi
+WSL SDK: /home/fjisjigi/vitasdk
+FTP: 192.168.1.189:1337, anonymous, use LIST (never NLST)
+Game data: ux0:data/minigore2/
+VPK: ux0:ajans/minigore2.vpk
+
+CURRENT RESULT
+The game boots through the vitaGL logo and loading sequence, reaches the
+tutorial, survives the former damage/hit freeze, and reaches menu/gameplay.
+The v11 coordinate repair made touchscreen and Vita controls respond.
+The latest user report says forward and left/right work, but backward movement
+is biased: the on-screen stick appears near its center and backward movement is
+slow or strafes. v12 is the deployed fix for that geometry issue and needs the
+next hardware confirmation.
+
+DEPLOYED BUILD
+Tag: v12-stick-centers
+VPK: 2,373,659 bytes
+SHA-256: 59c3d8e5d01627f1537dc6e1e76af1d5db1ccdee2bb21b8e29bed96e86672c18
+Verified remote path: ux0:ajans/minigore2.vpk
+Matching build artifacts: diagnostics/v12-test/
+Source archive: artifacts/minigore2-v12-stick-sources.zip
+
+LATEST HARDWARE EVIDENCE
+Pull: diagnostics/v6-live-20261127-215408/
+The log shows v11 input scale=1.000,1.000 and valid engine/UI coordinates.
+The newest global psp2core dump is for infinity_blade_probe / INBL00001,
+not Minigore 2; do not symbolicate it against this project.
+
+ROOT CAUSES FIXED
+1. ARM EABI memset helpers had reversed arguments and corrupted the hash table.
+2. An added hash-table guard zeroed valid pointers and was removed.
+3. Allocation slack was reduced from 64 KB to 4 KB; oversized requests fail
+   safely and allocation logging is sampled.
+4. Android configuration, time, pthread_once, mutex/condition, asset, pipe,
+   OpenSL and hard-float math/GLES ABI mismatches were repaired.
+5. The old lrand48 shim returned only 24 useful bits. Its particle rejection
+   loop could never accept a sample, causing the damage/shooting freeze. It now
+   uses the POSIX 48-bit LCG and passes exact libc comparisons.
+6. Input delivery was gated to preserve DOWN/UP transitions across game frames.
+7. Engine native-to-buffer input scale was observed as infinity. v11 normalizes
+   the symbol-resolved ratio to (1,1) before events reach the Android handler,
+   matching Vita's fixed 960x544 framebuffer.
+8. v12 resolves getVirtualStickSize and maps synthetic Vita-stick pointers to
+   the engine's real fixed-pad centers and radius. It uses symmetric 127/128
+   normalization, radial dead-zone removal and diagonal radius limiting.
+   Physical touchscreen coordinates are left unchanged.
+
+VALIDATION
+Clean Vita build completed with -Wall -Werror and zero warnings. Pre-flight
+checks verify embedded build_all.sh heredocs, braces, shell syntax and artifact
+fingerprints. Regression tests cover shim ABI, audio, input queue/frame gating,
+input scale, stick geometry, IO, pipes, synchronization, looper timing and RNG.
+Host tests do not replace a Vita test.
+
+BUILD
+From WSL:
+  export VITASDK=/home/fjisjigi/vitasdk
+  export PATH="$VITASDK/bin:$PATH"
+  python3 sync_build_sources.py
+  bash build_all.sh --no-deploy
+  python3 preflight.py --verify-build
+
+DEPLOY WORKFLOW
+Run pre-flight first, then upload build/minigore2.vpk with ftp_upload.py.
+Verify the remote size/hash with the matching diagnostics/verify_vXX_ftp.py.
+Preserve the exact ELF, VELF, SELF and VPK used for each Vita run.
+Every executable change gets a new boot tag. Runtime addresses must be found
+by symbols/relocations; no fixed-address patches are acceptable.
+
+NEXT TEST
+Install v12 and test: full forward/backward/left/right travel, slow partial
+movement, diagonal movement, simultaneous aim/shoot, releasing both sticks,
+touchscreen buttons, tutorial dismissal, death, shop and settings. If backward
+movement is still biased, pull the fresh log and inspect the [INPUT EVENT],
+[INPUT ENGINE] and [INPUT UI] traces before changing the mapping again.

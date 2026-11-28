@@ -1,0 +1,16 @@
+{
+  "CMakeLists.txt": "965cfa8500939737959615f9d5ce297a7f2f85bfc950c7efea0cc12dfd31ebdf",
+  "main.c": "a6b03d88b26f61506ae4921e03ebe9b1b6b9329402e3667db1de4eb85f4346b7",
+  "ndk_shim.c": "bac42cca0eb4979dc14b8a6a2c5ebe8f7f05047d8f334b788dc1774a57a68053",
+  "bridge.c": "1ba1a6de56430c15b428610a59ebea1a9807907b8497ebcda8ebcfae3cda810d",
+  "ftp_upload.py": "f4bfe50e0891689e0aaf48a7476b0168a0fb11fb7d09a369e7fbe9a03e9eaf9c",
+  "deploy.sh": "9cffcf737adbb11ce178f3316ff64f7b973605095503c4967c1d77e2b8ddab0c",
+  "build_all.sh": "71d44cdde592bf8a762fc2aca3452a9a281ed467e81d42d0658db812d789f2d1",
+  "preflight.py": "916dd0057f5567f452629371e6f148e416979157a6f542b8e08ec37433a21146",
+  "data/libminigore2.so": "925ae1351a5b4da4fcf0271323a864b100f23c1542460f5c8ff37b073248bf91",
+  "libshacccg.suprx": "188adb8c34c3983d63244c32d981fd7b518a8dcfd200f5886233fface6b5fa40",
+  "build/minigore2": "83baae1d9653b1076a8ae5a39e5db4af7a2b90ffd424237b1abf3d4b913dbd76",
+  "build/minigore2.velf": "c7aa5c922e5a759987f47de53dc242f02a3099f8fcb329f4f5b41facf1357516",
+  "build/minigore2.self": "680fc70f53e19bf63541aa2b69a3480af2f7e82f4926ae8b65776212a1cb8e0c",
+  "build/minigore2.vpk": "60cfd900974b8240561ad7e3acdf96182440f35b17c02a4633bf20affc439488"
+}
