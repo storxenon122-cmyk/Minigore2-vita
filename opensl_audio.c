@@ -1,5 +1,6 @@
 /* OpenSL PCM buffer-queue backend. Official Android headers define every slot. */
 #include "third_party/SLES/OpenSLES.h"
+#include "third_party/SLES/OpenSLES_Android.h"   /* SL_DATALOCATOR_ANDROIDFD for music streaming */
 #include <psp2/audioout.h>
 #include <psp2/kernel/threadmgr.h>
 #include <stdint.h>
@@ -333,14 +334,35 @@ static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSou
         return SL_RESULT_PARAMETER_INVALID;
     }
     SLDataFormat_PCM *fmt=src->pFormat;
-    SLuint32 locator=*(SLuint32 *)src->pLocator;
-    if ((locator!=SL_DATALOCATOR_BUFFERQUEUE && locator!=0x800007BDu) || fmt->formatType!=SL_DATAFORMAT_PCM || (fmt->numChannels!=1 && fmt->numChannels!=2) || (fmt->bitsPerSample!=8 && fmt->bitsPerSample!=16) || fmt->containerSize!=fmt->bitsPerSample || fmt->endianness!=SL_BYTEORDER_LITTLEENDIAN || fmt->samplesPerSec<8000000 || fmt->samplesPerSec>192000000) {
-        vita_log("[AUDIO] unsupported source locator=%u format=%u",locator,fmt->formatType);return SL_RESULT_CONTENT_UNSUPPORTED;
+    if (fmt->formatType!=SL_DATAFORMAT_PCM || (fmt->numChannels!=1 && fmt->numChannels!=2) || (fmt->bitsPerSample!=8 && fmt->bitsPerSample!=16) || fmt->containerSize!=fmt->bitsPerSample || fmt->endianness!=SL_BYTEORDER_LITTLEENDIAN || fmt->samplesPerSec<8000000 || fmt->samplesPerSec>192000000) {
+        vita_log("[AUDIO] unsupported PCM format=%u ch=%u bits=%u rate=%u",
+                 (unsigned)fmt->formatType,(unsigned)fmt->numChannels,(unsigned)fmt->bitsPerSample,(unsigned)fmt->samplesPerSec);
+        return SL_RESULT_CONTENT_UNSUPPORTED;
     }
-    SLuint32 capacity=((SLDataLocator_BufferQueue *)src->pLocator)->numBuffers;
-    if (!capacity || capacity>NQUEUE) {
-        vita_log("[AUDIO] player rejected: buffer-queue capacity=%u (max %d)",(unsigned)capacity,NQUEUE);
-        return SL_RESULT_PARAMETER_INVALID;
+    SLuint32 locator=*(SLuint32 *)src->pLocator;
+    SLuint32 capacity;
+    if (locator==SL_DATALOCATOR_ANDROIDFD) {
+        /* Android file-descriptor locator - this is how the engine streams
+         * music. The engine asked AAsset_openFileDescriptor() first (the shim
+         * now hands back the asset's real fd) and passes that fd here. With a
+         * PCM format the engine decodes the .ogg itself (libvorbis is linked
+         * into libminigore2.so) and enqueues samples, so a normal buffer-queue
+         * player is exactly what it needs. REFUSING this locator used to make
+         * xt::SoundSystem::playMusic() hand xt::Channel::play() a dead channel
+         * and segfault (psp2core fault 0x00043d377f, MINZ00001). */
+        SLDataLocator_AndroidFD *fdl=(SLDataLocator_AndroidFD *)src->pLocator;
+        capacity=4;
+        vita_log("[AUDIO] FD locator: fd=%d offset=%lld length=%lld -> serving as a %u-buffer queue",
+                 (int)fdl->fd,(long long)fdl->offset,(long long)fdl->length,(unsigned)capacity);
+    } else if (locator==SL_DATALOCATOR_BUFFERQUEUE || locator==SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE || locator==SL_DATALOCATOR_ANDROIDBUFFERQUEUE) {
+        capacity=((SLDataLocator_BufferQueue *)src->pLocator)->numBuffers;
+        if (!capacity || capacity>NQUEUE) {
+            vita_log("[AUDIO] player rejected: buffer-queue capacity=%u (max %d)",(unsigned)capacity,NQUEUE);
+            return SL_RESULT_PARAMETER_INVALID;
+        }
+    } else {
+        vita_log("[AUDIO] unsupported source locator=%u",(unsigned)locator);
+        return SL_RESULT_CONTENT_UNSUPPORTED;
     }
     for (SLuint32 i=0;i<n;++i) {
         if (req[i] && ids[i]!=SL_IID_PLAY && ids[i]!=SL_IID_BUFFERQUEUE && ids[i]!=SL_IID_VOLUME && ids[i]!=SL_IID_PLAYBACKRATE && ids[i]!=SL_IID_EFFECTSEND && ids[i]!=SL_IID_SEEK) {
