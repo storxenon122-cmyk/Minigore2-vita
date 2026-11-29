@@ -3068,6 +3068,7 @@ static void destroy(SLObjectItf self) {
     LOCK(); Player *p=OWNER(self,object); p->used=0; p->count=0; p->callback=NULL; ++p->generation;
     while (p->executing && sceKernelGetThreadId()!=audio_tid) { UNLOCK(); sceKernelDelayThread(1000); LOCK(); }
     UNLOCK();
+    vita_log("[AUDIO] PCM player destroyed (generation=%u callbacks_pending=%u)",(unsigned)p->generation,(unsigned)p->callbacks);
 }
 static SLresult get_interface(SLObjectItf self, SLInterfaceID iid, void *out) {
     if (!out) return SL_RESULT_PARAMETER_INVALID;
@@ -3279,7 +3280,11 @@ static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSou
         *out=&p->object;UNLOCK();
         {
             char list[128]; list[0]=0; int off=0;
-            for (SLuint32 k=0;k<n;++k) off+=snprintf(list+off,sizeof(list)-off,"%s%s",k?",":"",sl_iid_name(ids[k]));
+            for (SLuint32 k=0;k<n;++k) {
+                int space=(int)sizeof(list)-off;
+                if (space<=1) break;             /* clamp: snprintf returns the would-be length */
+                off+=snprintf(list+off,(size_t)space,"%s%s",k?",":"",sl_iid_name(ids[k]));
+            }
             vita_log("[AUDIO] PCM player %d: %u Hz, %u ch, %u bits, capacity=%u, interfaces=[%s]",
                      i,p->hz,p->channels,p->bits,p->capacity,n?list:"");
         }
