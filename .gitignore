@@ -72,3 +72,5 @@ _tmp_deploy_full.py
 _tmp_ls.py
 _tmp_pull_logs.py
 _tmp_real_list.py
+_tmp_batch_dumps.py
+_tmp_crash_logs.py
