@@ -7,6 +7,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdatomic.h>
+#include <stdio.h>   /* snprintf for the player interface list log */
 extern void vita_log(const char *, ...) __attribute__((format(printf, 1, 2)));
 #define NPLAYERS 32
 #define NQUEUE 8
@@ -24,11 +25,13 @@ struct Player {
     const struct SLBufferQueueItf_ *queue;
     const struct SLVolumeItf_ *volume;
     const struct SLPlaybackRateItf_ *rate;
+    const struct SLEffectSendItf_ *effectsend;
+    const struct SLSeekItf_ *seek;
     int used, callbacks, executing;
     SLuint32 generation, realized, capacity;
     SLuint32 state, channels, hz, bits, head, count, played;
-    SLmillibel level;
-    SLboolean mute, stereo_enabled;
+    SLmillibel level, direct_level;
+    SLboolean mute, stereo_enabled, loop_enabled;
     SLpermille stereo_position;
     SLpermille speed;
     float gain;
@@ -50,8 +53,12 @@ static const struct SLPlayItf_ play_vt;
 static const struct SLBufferQueueItf_ queue_vt;
 static const struct SLVolumeItf_ volume_vt;
 static const struct SLPlaybackRateItf_ rate_vt;
+static const struct SLEffectSendItf_ effectsend_vt;
+static const struct SLSeekItf_ seek_vt;
+static const struct SLDynamicInterfaceManagementItf_ dyninterface_vt;
 static const struct SLObjectItf_ *engine_object = &object_vt, *mix_object = &object_vt;
 static const struct SLEngineItf_ *engine_interface = &engine_vt;
+static const struct SLDynamicInterfaceManagementItf_ *engine_dyninterface = &dyninterface_vt;
 #define OWNER(self,field) ((Player *)((char *)(self)-offsetof(Player,field)))
 #define LOCK() sceKernelLockMutex(lock_id,1,NULL)
 #define UNLOCK() sceKernelUnlockMutex(lock_id,1)
@@ -146,12 +153,15 @@ static SLresult get_interface(SLObjectItf self, SLInterfaceID iid, void *out) {
     object_state(self,&state);
     if (state!=SL_OBJECT_STATE_REALIZED) return SL_RESULT_PRECONDITIONS_VIOLATED;
     if (self==&engine_object && iid==SL_IID_ENGINE) { *(void **)out=&engine_interface; return 0; }
+    if (self==&engine_object && iid==SL_IID_DYNAMICINTERFACEMANAGEMENT) { *(void **)out=&engine_dyninterface; return 0; }
     if (self==&engine_object || self==&mix_object) return SL_RESULT_FEATURE_UNSUPPORTED;
     Player *p=OWNER(self,object);
     if (iid==SL_IID_PLAY) *(void **)out=&p->play;
     else if (iid==SL_IID_BUFFERQUEUE) *(void **)out=&p->queue;
     else if (iid==SL_IID_VOLUME) *(void **)out=&p->volume;
     else if (iid==SL_IID_PLAYBACKRATE) *(void **)out=&p->rate;
+    else if (iid==SL_IID_EFFECTSEND) *(void **)out=&p->effectsend;
+    else if (iid==SL_IID_SEEK) *(void **)out=&p->seek;
     else return SL_RESULT_FEATURE_UNSUPPORTED;
     return 0;
 }
@@ -209,27 +219,148 @@ static SLresult create_mix(SLEngineItf self, SLObjectItf *out, SLuint32 n, const
     for (SLuint32 i=0;i<n;++i) if (req[i]) return SL_RESULT_FEATURE_UNSUPPORTED;
     LOCK(); mix_realized=0; *out=&mix_object; UNLOCK(); return 0;
 }
+/* ---- SL_IID_EFFECTSEND ------------------------------------------------
+ * libminigore2.so imports SL_IID_EFFECTSEND and SL_IID_SEEK and requests
+ * EFFECTSEND on every audio player (its import list proves it). The Vita has
+ * no auxiliary-effect bus, so these are explicit success no-ops: refusing them
+ * (the old allowlist) made CreateAudioPlayer return FEATURE_UNSUPPORTED for
+ * every player and the game was completely silent. */
+static SLresult effectsend_enable(SLEffectSendItf self, const void *pAuxEffect, SLboolean enable, SLmillibel initialLevel)
+{
+    (void)self; (void)pAuxEffect; (void)enable; (void)initialLevel;
+    return SL_RESULT_SUCCESS;
+}
+static SLresult effectsend_is_enabled(SLEffectSendItf self, const void *pAuxEffect, SLboolean *pEnable)
+{
+    (void)self; (void)pAuxEffect;
+    if (pEnable) *pEnable = SL_BOOLEAN_FALSE;
+    return SL_RESULT_SUCCESS;
+}
+static SLresult effectsend_set_direct_level(SLEffectSendItf self, SLmillibel directLevel)
+{
+    OWNER(self,effectsend)->direct_level = directLevel;
+    return SL_RESULT_SUCCESS;
+}
+static SLresult effectsend_get_direct_level(SLEffectSendItf self, SLmillibel *pDirectLevel)
+{
+    Player *p = OWNER(self,effectsend);
+    if (!pDirectLevel) return SL_RESULT_PARAMETER_INVALID;
+    *pDirectLevel = p->direct_level;
+    return SL_RESULT_SUCCESS;
+}
+static SLresult effectsend_set_send_level(SLEffectSendItf self, const void *pAuxEffect, SLmillibel sendLevel)
+{
+    (void)self; (void)pAuxEffect; (void)sendLevel;
+    return SL_RESULT_SUCCESS;                 /* no aux bus: send level is ignored */
+}
+static SLresult effectsend_get_send_level(SLEffectSendItf self, const void *pAuxEffect, SLmillibel *pSendLevel)
+{
+    (void)self; (void)pAuxEffect;
+    if (pSendLevel) *pSendLevel = 0;
+    return SL_RESULT_SUCCESS;
+}
+
+/* ---- SL_IID_SEEK ------------------------------------------------------
+ * Buffer-queue players restart at the head buffer; seeking mid-buffer is not
+ * supported. Reported honestly and never fatal, so the engine keeps playing. */
+static SLresult seek_set_position(SLSeekItf self, SLmillisecond pos, SLuint32 seekMode)
+{
+    Player *p = OWNER(self,seek);
+    static unsigned logged;
+    (void)seekMode;
+    p->cursor = 0;
+    if (++logged <= 4)
+        vita_log("[AUDIO] seek to %d ms -> restart head buffer (mid-buffer seek unsupported)", pos);
+    return SL_RESULT_SUCCESS;
+}
+static SLresult seek_set_loop(SLSeekItf self, SLboolean loopEnable, SLmillisecond startPos, SLmillisecond endPos)
+{
+    Player *p = OWNER(self,seek);
+    static unsigned logged;
+    p->loop_enabled = !!loopEnable;
+    (void)startPos; (void)endPos;
+    if (++logged <= 4)
+        vita_log("[AUDIO] SetLoop(enable=%d) stored; seamless looping is not supported", (int)loopEnable);
+    return SL_RESULT_SUCCESS;
+}
+static SLresult seek_get_loop(SLSeekItf self, SLboolean *pLoopEnabled, SLmillisecond *pStartPos, SLmillisecond *pEndPos)
+{
+    Player *p = OWNER(self,seek);
+    if (pLoopEnabled) *pLoopEnabled = p->loop_enabled;
+    if (pStartPos) *pStartPos = 0;
+    if (pEndPos) *pEndPos = SL_TIME_UNKNOWN;
+    return SL_RESULT_SUCCESS;
+}
+
+/* ---- SL_IID_DYNAMICINTERFACEMANAGEMENT (engine object) ---------------- */
+static SLresult dyninterface_add(SLDynamicInterfaceManagementItf self, const SLInterfaceID iid, SLboolean async)
+{
+    (void)self; (void)async;
+    if (iid == SL_IID_EFFECTSEND || iid == SL_IID_SEEK)
+        return SL_RESULT_SUCCESS;             /* served directly by get_interface */
+    return SL_RESULT_FEATURE_UNSUPPORTED;
+}
+static SLresult dyninterface_remove(SLDynamicInterfaceManagementItf self, const SLInterfaceID iid)
+{
+    (void)self; (void)iid; return SL_RESULT_SUCCESS;
+}
+static SLresult dyninterface_resume(SLDynamicInterfaceManagementItf self, const SLInterfaceID iid, SLboolean async)
+{
+    (void)self; (void)iid; (void)async; return SL_RESULT_SUCCESS;
+}
+
+static const char *sl_iid_name(const void *iid)
+{
+    if (iid == SL_IID_PLAY) return "PLAY";
+    if (iid == SL_IID_BUFFERQUEUE) return "BUFFERQUEUE";
+    if (iid == SL_IID_VOLUME) return "VOLUME";
+    if (iid == SL_IID_PLAYBACKRATE) return "PLAYBACKRATE";
+    if (iid == SL_IID_EFFECTSEND) return "EFFECTSEND";
+    if (iid == SL_IID_SEEK) return "SEEK";
+    if (iid == SL_IID_DYNAMICINTERFACEMANAGEMENT) return "DYNINTERFACEMGMT";
+    return "(unknown)";
+}
+
 static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSource *src, SLDataSink *sink, SLuint32 n, const SLInterfaceID *ids, const SLboolean *req) {
     if (!out) return SL_RESULT_PARAMETER_INVALID;
     *out=NULL;
     if ((n && (!ids || !req)) || !sink || !sink->pLocator || !src || !src->pFormat || !src->pLocator) return SL_RESULT_PARAMETER_INVALID;
     SLDataLocator_OutputMix *dest=sink->pLocator;
-    if (dest->locatorType!=SL_DATALOCATOR_OUTPUTMIX || dest->outputMix!=&mix_object || !mix_realized)
+    if (dest->locatorType!=SL_DATALOCATOR_OUTPUTMIX || dest->outputMix!=&mix_object || !mix_realized) {
+        vita_log("[AUDIO] player rejected: sink is not our output mix (type=%u mix=0x%08X realized=%u)",
+                 (unsigned)dest->locatorType,(unsigned)(uintptr_t)dest->outputMix,(unsigned)mix_realized);
         return SL_RESULT_PARAMETER_INVALID;
+    }
     SLDataFormat_PCM *fmt=src->pFormat;
     SLuint32 locator=*(SLuint32 *)src->pLocator;
     if ((locator!=SL_DATALOCATOR_BUFFERQUEUE && locator!=0x800007BDu) || fmt->formatType!=SL_DATAFORMAT_PCM || (fmt->numChannels!=1 && fmt->numChannels!=2) || (fmt->bitsPerSample!=8 && fmt->bitsPerSample!=16) || fmt->containerSize!=fmt->bitsPerSample || fmt->endianness!=SL_BYTEORDER_LITTLEENDIAN || fmt->samplesPerSec<8000000 || fmt->samplesPerSec>192000000) {
         vita_log("[AUDIO] unsupported source locator=%u format=%u",locator,fmt->formatType);return SL_RESULT_CONTENT_UNSUPPORTED;
     }
     SLuint32 capacity=((SLDataLocator_BufferQueue *)src->pLocator)->numBuffers;
-    if (!capacity || capacity>NQUEUE) return SL_RESULT_PARAMETER_INVALID;
-    for (SLuint32 i=0;i<n;++i) if (req[i] && ids[i]!=SL_IID_PLAY && ids[i]!=SL_IID_BUFFERQUEUE && ids[i]!=SL_IID_VOLUME && ids[i]!=SL_IID_PLAYBACKRATE) return SL_RESULT_FEATURE_UNSUPPORTED;
+    if (!capacity || capacity>NQUEUE) {
+        vita_log("[AUDIO] player rejected: buffer-queue capacity=%u (max %d)",(unsigned)capacity,NQUEUE);
+        return SL_RESULT_PARAMETER_INVALID;
+    }
+    for (SLuint32 i=0;i<n;++i) {
+        if (req[i] && ids[i]!=SL_IID_PLAY && ids[i]!=SL_IID_BUFFERQUEUE && ids[i]!=SL_IID_VOLUME && ids[i]!=SL_IID_PLAYBACKRATE && ids[i]!=SL_IID_EFFECTSEND && ids[i]!=SL_IID_SEEK) {
+            vita_log("[AUDIO] player rejected: interface %u (%s) is not available",i,sl_iid_name(ids[i]));
+            return SL_RESULT_FEATURE_UNSUPPORTED;
+        }
+    }
     LOCK();
     for (int i=0;i<NPLAYERS;++i) if (!players[i].used && !players[i].callbacks) {
         Player *p=&players[i]; memset(p,0,sizeof(*p));p->used=1;
         p->object=&object_vt;p->play=&play_vt;p->queue=&queue_vt;p->volume=&volume_vt;p->rate=&rate_vt;
+        p->effectsend=&effectsend_vt;p->seek=&seek_vt;
         p->capacity=capacity;p->state=SL_PLAYSTATE_STOPPED;p->channels=fmt->numChannels;p->hz=fmt->samplesPerSec/1000;p->bits=fmt->bitsPerSample;p->speed=1000;p->gain=1;
-        *out=&p->object;UNLOCK();vita_log("[AUDIO] PCM player %d: %u Hz, %u channels, %u bits",i,p->hz,p->channels,p->bits);return 0;
+        *out=&p->object;UNLOCK();
+        {
+            char list[128]; list[0]=0; int off=0;
+            for (SLuint32 k=0;k<n;++k) off+=snprintf(list+off,sizeof(list)-off,"%s%s",k?",":"",sl_iid_name(ids[k]));
+            vita_log("[AUDIO] PCM player %d: %u Hz, %u ch, %u bits, capacity=%u, interfaces=[%s]",
+                     i,p->hz,p->channels,p->bits,p->capacity,n?list:"");
+        }
+        return 0;
     }
     UNLOCK();return SL_RESULT_RESOURCE_ERROR;
 }
@@ -279,6 +410,9 @@ static const struct SLPlayItf_ play_vt={.SetPlayState=set_play,.GetPlayState=get
 static const struct SLBufferQueueItf_ queue_vt={.Enqueue=enqueue,.Clear=clear,.GetState=queue_state,.RegisterCallback=queue_callback};
 static const struct SLVolumeItf_ volume_vt={.SetVolumeLevel=set_volume,.GetVolumeLevel=get_volume,.GetMaxVolumeLevel=max_volume,.SetMute=set_mute,.GetMute=get_mute,.EnableStereoPosition=stereo_enable,.IsEnabledStereoPosition=stereo_enabled,.SetStereoPosition=stereo_set,.GetStereoPosition=stereo_get};
 static const struct SLPlaybackRateItf_ rate_vt={.SetRate=set_rate,.GetRate=get_rate,.SetPropertyConstraints=rate_constraints,.GetProperties=rate_properties,.GetCapabilitiesOfRate=rate_caps,.GetRateRange=rate_range};
+static const struct SLEffectSendItf_ effectsend_vt={.EnableEffectSend=effectsend_enable,.IsEnabled=effectsend_is_enabled,.SetDirectLevel=effectsend_set_direct_level,.GetDirectLevel=effectsend_get_direct_level,.SetSendLevel=effectsend_set_send_level,.GetSendLevel=effectsend_get_send_level};
+static const struct SLSeekItf_ seek_vt={.SetPosition=seek_set_position,.SetLoop=seek_set_loop,.GetLoop=seek_get_loop};
+static const struct SLDynamicInterfaceManagementItf_ dyninterface_vt={.AddInterface=dyninterface_add,.RemoveInterface=dyninterface_remove,.ResumeInterface=dyninterface_resume};
 static SLresult create_engine(SLObjectItf *out, SLuint32 nopts, const SLEngineOption *opts, SLuint32 nids, const SLInterfaceID *ids, const SLboolean *req) {
     if (!out) return SL_RESULT_PARAMETER_INVALID;
     *out=NULL;
