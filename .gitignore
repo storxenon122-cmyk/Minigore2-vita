@@ -64,3 +64,7 @@ releases/
 fetch_debug.py
 _tmp_boot_timeline.py
 _tmp_make_data_zip.py
+_tmp_check_data.py
+_tmp_find_dup.py
+_tmp_log_audio.py
+_tmp_probe_paths.py
