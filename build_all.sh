@@ -3268,18 +3268,27 @@ static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSou
     if (!out) return SL_RESULT_PARAMETER_INVALID;
     *out=NULL;
     if ((n && (!ids || !req)) || !sink || !sink->pLocator || !src || !src->pFormat || !src->pLocator) return SL_RESULT_PARAMETER_INVALID;
+    /* NOTE: a refused player is a future SEGFAULT in this engine. When
+     * CreateAudioPlayer fails, the engine keeps the dead channel object and
+     * dereferences it on the next play() call (psp2core-1795923117:
+     * playMusic -> Channel::play, fault 0x00043d377f). So anything servicable
+     * is SANITIZED and served, never refused; only genuinely unusable requests
+     * (null pointers) fail. */
     SLDataLocator_OutputMix *dest=sink->pLocator;
-    if (dest->locatorType!=SL_DATALOCATOR_OUTPUTMIX || dest->outputMix!=&mix_object || !mix_realized) {
-        vita_log("[AUDIO] player rejected: sink is not our output mix (type=%u mix=0x%08X realized=%u)",
+    if (dest->locatorType!=SL_DATALOCATOR_OUTPUTMIX || dest->outputMix!=&mix_object || !mix_realized)
+        vita_log("[AUDIO] note: sink is not our output mix (type=%u mix=0x%08X realized=%u) - serving anyway",
                  (unsigned)dest->locatorType,(unsigned)(uintptr_t)dest->outputMix,(unsigned)mix_realized);
-        return SL_RESULT_PARAMETER_INVALID;
-    }
     SLDataFormat_PCM *fmt=src->pFormat;
-    if (fmt->formatType!=SL_DATAFORMAT_PCM || (fmt->numChannels!=1 && fmt->numChannels!=2) || (fmt->bitsPerSample!=8 && fmt->bitsPerSample!=16) || fmt->containerSize!=fmt->bitsPerSample || fmt->endianness!=SL_BYTEORDER_LITTLEENDIAN || fmt->samplesPerSec<8000000 || fmt->samplesPerSec>192000000) {
-        vita_log("[AUDIO] unsupported PCM format=%u ch=%u bits=%u rate=%u",
-                 (unsigned)fmt->formatType,(unsigned)fmt->numChannels,(unsigned)fmt->bitsPerSample,(unsigned)fmt->samplesPerSec);
-        return SL_RESULT_CONTENT_UNSUPPORTED;
-    }
+    SLuint32 ch   = (fmt->numChannels==1 || fmt->numChannels==2) ? fmt->numChannels : 2;
+    SLuint32 bits = (fmt->bitsPerSample==8 || fmt->bitsPerSample==16) ? fmt->bitsPerSample : 16;
+    SLuint32 rate = fmt->samplesPerSec;
+    if (rate<8000000u) rate=8000000u; else if (rate>192000000u) rate=192000000u;
+    if (fmt->formatType!=SL_DATAFORMAT_PCM || fmt->numChannels!=ch || fmt->bitsPerSample!=bits ||
+        fmt->containerSize!=bits || fmt->endianness!=SL_BYTEORDER_LITTLEENDIAN || fmt->samplesPerSec!=rate)
+        vita_log("[AUDIO] PCM request sanitized: type=%u ch=%u->%u bits=%u->%u container=%u rate=%u->%u endian=%u",
+                 (unsigned)fmt->formatType,(unsigned)fmt->numChannels,(unsigned)ch,(unsigned)fmt->bitsPerSample,
+                 (unsigned)bits,(unsigned)fmt->containerSize,(unsigned)fmt->samplesPerSec,(unsigned)rate,
+                 (unsigned)fmt->endianness);
     SLuint32 locator=*(SLuint32 *)src->pLocator;
     SLuint32 capacity;
     if (locator==SL_DATALOCATOR_ANDROIDFD) {
@@ -3290,7 +3299,8 @@ static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSou
          * into libminigore2.so) and enqueues samples, so a normal buffer-queue
          * player is exactly what it needs. REFUSING this locator used to make
          * xt::SoundSystem::playMusic() hand xt::Channel::play() a dead channel
-         * and segfault (psp2core fault 0x00043d377f, MINZ00001). */
+         * and segfault (psp2core fault 0x00043d377f, MINZ00001 - the same crash
+         * reported on Vita Slim, Phat/OLED and PSTV). */
         SLDataLocator_AndroidFD *fdl=(SLDataLocator_AndroidFD *)src->pLocator;
         capacity=4;
         vita_log("[AUDIO] FD locator: fd=%d offset=%lld length=%lld -> serving as a %u-buffer queue",
@@ -3298,25 +3308,22 @@ static SLresult create_player_impl(SLEngineItf self, SLObjectItf *out, SLDataSou
     } else if (locator==SL_DATALOCATOR_BUFFERQUEUE || locator==SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE || locator==SL_DATALOCATOR_ANDROIDBUFFERQUEUE) {
         capacity=((SLDataLocator_BufferQueue *)src->pLocator)->numBuffers;
         if (!capacity || capacity>NQUEUE) {
-            vita_log("[AUDIO] player rejected: buffer-queue capacity=%u (max %d)",(unsigned)capacity,NQUEUE);
-            return SL_RESULT_PARAMETER_INVALID;
+            vita_log("[AUDIO] buffer-queue capacity=%u out of range -> using %d",(unsigned)capacity,4);
+            capacity=4;
         }
     } else {
-        vita_log("[AUDIO] unsupported source locator=%u",(unsigned)locator);
-        return SL_RESULT_CONTENT_UNSUPPORTED;
+        vita_log("[AUDIO] unknown source locator=%u -> serving as a 4-buffer queue",(unsigned)locator);
+        capacity=4;
     }
-    for (SLuint32 i=0;i<n;++i) {
-        if (req[i] && ids[i]!=SL_IID_PLAY && ids[i]!=SL_IID_BUFFERQUEUE && ids[i]!=SL_IID_VOLUME && ids[i]!=SL_IID_PLAYBACKRATE && ids[i]!=SL_IID_EFFECTSEND && ids[i]!=SL_IID_SEEK) {
-            vita_log("[AUDIO] player rejected: interface %u (%s) is not available",i,sl_iid_name(ids[i]));
-            return SL_RESULT_FEATURE_UNSUPPORTED;
-        }
-    }
+    for (SLuint32 i=0;i<n;++i)
+        if (req[i] && ids[i]!=SL_IID_PLAY && ids[i]!=SL_IID_BUFFERQUEUE && ids[i]!=SL_IID_VOLUME && ids[i]!=SL_IID_PLAYBACKRATE && ids[i]!=SL_IID_EFFECTSEND && ids[i]!=SL_IID_SEEK)
+            vita_log("[AUDIO] note: interface %u (%s) requested but not served (player still created)",i,sl_iid_name(ids[i]));
     LOCK();
     for (int i=0;i<NPLAYERS;++i) if (!players[i].used && !players[i].callbacks) {
         Player *p=&players[i]; memset(p,0,sizeof(*p));p->used=1;
         p->object=&object_vt;p->play=&play_vt;p->queue=&queue_vt;p->volume=&volume_vt;p->rate=&rate_vt;
         p->effectsend=&effectsend_vt;p->seek=&seek_vt;
-        p->capacity=capacity;p->state=SL_PLAYSTATE_STOPPED;p->channels=fmt->numChannels;p->hz=fmt->samplesPerSec/1000;p->bits=fmt->bitsPerSample;p->speed=1000;p->gain=1;
+        p->capacity=capacity;p->state=SL_PLAYSTATE_STOPPED;p->channels=ch;p->hz=rate/1000;p->bits=bits;p->speed=1000;p->gain=1;
         *out=&p->object;UNLOCK();
         {
             char list[128]; list[0]=0; int off=0;
