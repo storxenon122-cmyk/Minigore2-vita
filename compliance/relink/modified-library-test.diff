@@ -1,0 +1,9 @@
+--- so_util.c (original)
++++ so_util.c (modified)
+@@ -858,3 +858,6 @@
+ 		}
+ 	}
+ }
++
++/* LICENSE-01B/PACKAGE-01B test-only marker: proves the application link consumed this rebuilt so_util. */
++static const char license01b_so_util_marker[] = "LICENSE01B_SO_UTIL_MARKER";

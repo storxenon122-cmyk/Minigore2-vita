@@ -1,0 +1,15 @@
+# Normalize text line endings on checkout (no LFS filters; the public
+# repository carries source, notices and relinking objects only)
+*.sh text eol=lf
+*.py text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.cpp text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.make text eol=lf
+Makefile text eol=lf
+# Preserve compliance/corresponding-source BYTES verbatim (no EOL
+# normalization) so SHA256SUMS.txt stays verifiable on checkout
+/compliance/** -text -eol
