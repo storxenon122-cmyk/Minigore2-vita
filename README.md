@@ -98,9 +98,8 @@ These are accepted for this release.
 The port's own source code is licensed under the **MIT License** — see
 `LICENSE`. The port uses third-party components with their own licenses
 (vitaGL: LGPL-3.0-or-later; vitaShaRK: LGPL-3.0-or-later; so_util: MIT, and
-others). The complete **third-party notices, corresponding source and relinking
-materials** are provided as release attachments that accompany the published
-binary releases.
+others). Full third-party notices and the corresponding source and relinking
+materials are provided separately where legally sufficient.
 
 *Minigore 2: Zombies* and its assets remain the property of their owners; this
 unofficial, noncommercial fan project is a fan port.
