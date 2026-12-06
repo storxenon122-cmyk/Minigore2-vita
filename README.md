@@ -128,4 +128,4 @@ materials** will be provided as release attachments that accompany published
 binary releases; they are not distributed from this repository tree.
 
 *Minigore 2: Zombies* and its assets remain the property of their owners; this
-unofficial, noncommercial fan project distributes no original game files.
+unofficial, noncommercial fan project distributes.
